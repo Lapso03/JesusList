@@ -3,8 +3,11 @@ package com.lapso.gdtracker.web;
 import com.lapso.gdtracker.model.AppUser;
 import com.lapso.gdtracker.model.Level;
 import com.lapso.gdtracker.model.LevelComment;
+import com.lapso.gdtracker.model.LevelLogEntry;
+import com.lapso.gdtracker.model.LevelLogType;
 import com.lapso.gdtracker.repository.AppUserRepository;
 import com.lapso.gdtracker.repository.LevelCommentRepository;
+import com.lapso.gdtracker.repository.LevelLogRepository;
 import com.lapso.gdtracker.repository.LevelRepository;
 import jakarta.servlet.http.HttpSession;
 import org.springframework.stereotype.Controller;
@@ -23,12 +26,14 @@ public class LevelDetailController {
     private final LevelRepository levelRepository;
     private final LevelCommentRepository commentRepository;
     private final AppUserRepository userRepository;
+    private final LevelLogRepository levelLogRepository;
 
     public LevelDetailController(LevelRepository levelRepository, LevelCommentRepository commentRepository,
-                                 AppUserRepository userRepository) {
+                                 AppUserRepository userRepository, LevelLogRepository levelLogRepository) {
         this.levelRepository = levelRepository;
         this.commentRepository = commentRepository;
         this.userRepository = userRepository;
+        this.levelLogRepository = levelLogRepository;
     }
 
     @GetMapping("/niveles/{id}")
@@ -38,6 +43,15 @@ public class LevelDetailController {
         model.addAttribute("level", level);
         model.addAttribute("comments", commentRepository.findByLevelOrderByCreatedAtAsc(level));
         model.addAttribute("embedUrl", toEmbedUrl(level.getShowcaseVideoUrl()));
+
+        // Quien añadio el nivel y cuando: sale del historial de la lista. Primero por id del nivel
+        // (entradas automaticas) y, si no hay, por nombre (entradas apuntadas a mano).
+        LevelLogEntry added = levelLogRepository
+                .findFirstByGameListAndLevelIdAndTypeOrderByCreatedAtDescIdDesc(level.getGameList(), level.getId(), LevelLogType.ADDED)
+                .or(() -> levelLogRepository
+                        .findFirstByGameListAndLevelNameIgnoreCaseAndTypeOrderByCreatedAtDescIdDesc(level.getGameList(), level.getName(), LevelLogType.ADDED))
+                .orElse(null);
+        model.addAttribute("addedEntry", added);
 
         String searchQuery = level.getName() + " geometry dash showcase";
         model.addAttribute("youtubeSearchUrl",
