@@ -34,6 +34,13 @@ public class LevelLogEntry {
     @Column(name = "level_name", nullable = false)
     private String levelName;
 
+    /**
+     * Id del nivel al que se refiere la entrada, sin clave foranea (el nivel puede borrarse despues).
+     * Lo rellenan las entradas automaticas; las apuntadas a mano lo dejan vacio y se enlazan por nombre.
+     */
+    @Column(name = "level_id")
+    private Long levelId;
+
     @Column(name = "old_position")
     private Integer oldPosition;
 
@@ -81,6 +88,14 @@ public class LevelLogEntry {
 
     public String getLevelName() {
         return levelName;
+    }
+
+    public Long getLevelId() {
+        return levelId;
+    }
+
+    public void setLevelId(Long levelId) {
+        this.levelId = levelId;
     }
 
     public Integer getOldPosition() {

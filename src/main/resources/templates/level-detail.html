@@ -19,35 +19,57 @@
     <span th:if="${level.aredlPosition != null}"> · AREDL #<span th:text="${level.aredlPosition}"></span></span>
   </p>
 
-  <div class="video-wrap">
-    <iframe th:if="${embedUrl != null}"
-            th:src="${embedUrl}"
-            frameborder="0" allowfullscreen></iframe>
-    <div th:unless="${embedUrl != null}" class="video-fallback">
-      <p>Todavía no hay vídeo guardado para este nivel.</p>
-      <a th:href="${youtubeSearchUrl}" target="_blank" rel="noopener" class="guest-link">🔎 Buscar showcase en YouTube</a>
+  <div class="level-detail-layout">
+    <div class="level-detail-main">
+
+      <div class="video-wrap">
+        <iframe th:if="${embedUrl != null}"
+                th:src="${embedUrl}"
+                frameborder="0" allowfullscreen></iframe>
+        <div th:unless="${embedUrl != null}" class="video-fallback">
+          <p>Todavía no hay vídeo guardado para este nivel.</p>
+          <a th:href="${youtubeSearchUrl}" target="_blank" rel="noopener" class="guest-link">🔎 Buscar showcase en YouTube</a>
+        </div>
+      </div>
+
+      <section class="comments">
+        <h2>Comentarios</h2>
+
+        <div th:if="${#lists.isEmpty(comments)}" class="muted">Todavía no hay comentarios.</div>
+
+        <div class="comment" th:each="c : ${comments}">
+          <strong th:text="${c.user.username}"></strong>
+          <span class="comment-date" th:text="${#temporals.format(c.createdAt, 'dd/MM/yyyy HH:mm')}"></span>
+          <p th:text="${c.text}"></p>
+        </div>
+
+        <form th:if="${isEditor}" th:action="@{/niveles/{id}/comentarios(id=${level.id})}" method="post" class="comment-form">
+          <textarea name="text" placeholder="Escribe un comentario..." required></textarea>
+          <button type="submit">Comentar</button>
+        </form>
+        <p th:unless="${isEditor}" class="muted">
+          <a th:href="@{/login}">Inicia sesión</a> para poder comentar.
+        </p>
+      </section>
+
     </div>
+
+    <aside class="level-detail-side">
+      <div class="info-card">
+        <h2>Añadido a la lista</h2>
+        <dl th:if="${addedEntry != null}">
+          <dt>Por</dt>
+          <dd class="info-actor" th:text="${addedEntry.actor ?: '—'}"></dd>
+          <dt>Fecha</dt>
+          <dd th:text="${#temporals.format(addedEntry.createdAt, 'dd/MM/yyyy')}"></dd>
+        </dl>
+        <p th:unless="${addedEntry != null}" class="muted">
+          Todavía no hay constancia de quién añadió este nivel.
+          <a th:if="${isEditor}" th:href="@{'/listas/' + ${level.gameList.slug} + '/log'}">Apúntalo en el historial</a>
+        </p>
+      </div>
+    </aside>
   </div>
-
-  <section class="comments">
-    <h2>Comentarios</h2>
-
-    <div th:if="${#lists.isEmpty(comments)}" class="muted">Todavía no hay comentarios.</div>
-
-    <div class="comment" th:each="c : ${comments}">
-      <strong th:text="${c.user.username}"></strong>
-      <span class="comment-date" th:text="${#temporals.format(c.createdAt, 'dd/MM/yyyy HH:mm')}"></span>
-      <p th:text="${c.text}"></p>
-    </div>
-
-    <form th:if="${isEditor}" th:action="@{/niveles/{id}/comentarios(id=${level.id})}" method="post" class="comment-form">
-      <textarea name="text" placeholder="Escribe un comentario..." required></textarea>
-      <button type="submit">Comentar</button>
-    </form>
-    <p th:unless="${isEditor}" class="muted">
-      <a th:href="@{/login}">Inicia sesión</a> para poder comentar.
-    </p>
-  </section>
 </main>
 
 </body>

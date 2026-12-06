@@ -69,11 +69,13 @@ public class LevelAdminService {
         Level level = new Level(gameList, position, name, gdId, staticDifficulty, showcaseVideoUrl);
         level = levelRepository.save(level);
 
+        // Quien añade el nivel lo ha completado (por eso lo sube): se le marca al 100% directamente.
         for (AppUser user : userRepository.findAll()) {
-            progressRepository.save(new Progress(level, user, 0));
+            int percentage = user.getUsername().equals(actor) ? 100 : 0;
+            progressRepository.save(new Progress(level, user, percentage));
         }
 
-        log(gameList, LevelLogType.ADDED, name, null, position, actor);
+        log(gameList, LevelLogType.ADDED, level, null, position, actor);
 
         // Antes esto solo pasaba para Classic; ahora se sincroniza cualquier nivel con ID de GD,
         // sea de la lista que sea (siempre que la lista use dificultad/sync).
@@ -131,7 +133,7 @@ public class LevelAdminService {
         level.setPosition(newPosition);
         levelRepository.save(level);
 
-        log(gameList, LevelLogType.MOVED, level.getName(), oldPosition, newPosition, actor);
+        log(gameList, LevelLogType.MOVED, level, oldPosition, newPosition, actor);
     }
 
     /**
@@ -144,6 +146,7 @@ public class LevelAdminService {
         GameList gameList = level.getGameList();
         int position = level.getPosition();
         String name = level.getName();
+        Long levelId = level.getId();
 
         removeWithDependents(level);
 
@@ -156,7 +159,7 @@ public class LevelAdminService {
             logBoundaryCrossing(gameList, l, from, from - 1, actor);
         }
 
-        log(gameList, LevelLogType.REMOVED, name, position, null, actor);
+        log(gameList, LevelLogType.REMOVED, name, levelId, position, null, actor);
     }
 
     /**
@@ -203,14 +206,21 @@ public class LevelAdminService {
         boolean wasMain = oldPos <= Level.MAIN_LIST_SIZE;
         boolean isMain = newPos <= Level.MAIN_LIST_SIZE;
         if (wasMain && !isMain) {
-            log(gameList, LevelLogType.MOVED_TO_LEGACY, level.getName(), oldPos, newPos, actor);
+            log(gameList, LevelLogType.MOVED_TO_LEGACY, level, oldPos, newPos, actor);
         } else if (!wasMain && isMain) {
-            log(gameList, LevelLogType.MOVED_TO_MAIN, level.getName(), oldPos, newPos, actor);
+            log(gameList, LevelLogType.MOVED_TO_MAIN, level, oldPos, newPos, actor);
         }
     }
 
-    private void log(GameList gameList, LevelLogType type, String levelName,
+    private void log(GameList gameList, LevelLogType type, Level level,
                      Integer oldPosition, Integer newPosition, String actor) {
-        levelLogRepository.save(new LevelLogEntry(gameList, type, levelName, oldPosition, newPosition, actor));
+        log(gameList, type, level.getName(), level.getId(), oldPosition, newPosition, actor);
+    }
+
+    private void log(GameList gameList, LevelLogType type, String levelName, Long levelId,
+                     Integer oldPosition, Integer newPosition, String actor) {
+        LevelLogEntry entry = new LevelLogEntry(gameList, type, levelName, oldPosition, newPosition, actor);
+        entry.setLevelId(levelId);
+        levelLogRepository.save(entry);
     }
 }
