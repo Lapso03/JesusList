@@ -73,6 +73,21 @@ public class AdminLevelsApiController {
         return ResponseEntity.ok(listDto(resolveList(req.tipo())));
     }
 
+    /**
+     * Mueve un nivel a otra posicion de su lista (arrastrar y soltar del panel de admin). Solo cambia
+     * la posicion: el resto de datos del nivel no se tocan. Los demas niveles se desplazan solos y los
+     * cruces Main/Legacy quedan en el historial.
+     */
+    @PostMapping("/{id}/mover")
+    public ResponseEntity<?> move(@PathVariable Long id, @RequestParam String tipo, @RequestParam int posicion,
+                                  HttpSession session) {
+        if (!SessionUtil.isEditor(session)) return forbidden();
+
+        Level level = levelRepository.findById(id).orElseThrow();
+        levelAdminService.moveTo(level, posicion, SessionUtil.currentUser(session));
+        return ResponseEntity.ok(listDto(resolveList(tipo)));
+    }
+
     @PostMapping("/{id}/sincronizar")
     public ResponseEntity<?> sync(@PathVariable Long id, @RequestParam String tipo, HttpSession session) {
         if (!SessionUtil.isEditor(session)) return forbidden();
