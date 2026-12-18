@@ -620,3 +620,23 @@ input.pct-100, input.pct-90, input.pct-50 { border-color: currentColor; }
 @media (max-width: 800px) {
     .level-detail-layout { grid-template-columns: 1fr; }
 }
+
+/* --- Arrastrar y soltar niveles en el panel de admin --- */
+.drag-handle {
+    display: inline-block;
+    margin-right: 8px;
+    color: var(--muted);
+    cursor: grab;
+    font-size: 16px;
+    user-select: none;
+}
+.drag-handle:hover { color: var(--accent); }
+.drag-handle:active { cursor: grabbing; }
+tr.dragging { opacity: 0.4; }
+tr.drop-before > td { box-shadow: inset 0 3px 0 0 var(--accent); }
+tr.drop-after > td { box-shadow: inset 0 -3px 0 0 var(--accent); }
+tr.moved-flash > td { animation: moved-flash 1.6s ease-out; }
+@keyframes moved-flash {
+    from { background: rgba(91, 140, 255, 0.35); }
+    to { background: transparent; }
+}
