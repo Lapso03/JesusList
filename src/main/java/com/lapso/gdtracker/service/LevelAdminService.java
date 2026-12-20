@@ -71,8 +71,11 @@ public class LevelAdminService {
 
         // Quien añade el nivel lo ha completado (por eso lo sube): se le marca al 100% directamente.
         for (AppUser user : userRepository.findAll()) {
-            int percentage = user.getUsername().equals(actor) ? 100 : 0;
-            progressRepository.save(new Progress(level, user, percentage));
+            Progress progress = new Progress(level, user, 0);
+            if (user.getUsername().equals(actor)) {
+                progress.setPercentage(100); // pasa de 0 a 100: queda apuntada la fecha de completado
+            }
+            progressRepository.save(progress);
         }
 
         log(gameList, LevelLogType.ADDED, level, null, position, actor);

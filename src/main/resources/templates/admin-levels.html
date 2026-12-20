@@ -12,6 +12,11 @@
 <main class="admin-page">
   <h1>Administrar niveles</h1>
 
+  <p class="muted admin-tools">
+    <a th:href="@{/admin/backup}" class="guest-link">💾 Descargar copia de seguridad</a>
+    <span>Todas las listas, el progreso, los comentarios y el historial en un archivo .json (sin contraseñas).</span>
+  </p>
+
   <section class="admin-add">
     <h2>Gestionar listas</h2>
     <table>
@@ -69,16 +74,16 @@
     <h2>Añadir nivel</h2>
     <form id="add-form" class="admin-form">
       <label>
+        ID de GD
+        <input type="number" name="gdId" placeholder="opcional">
+      </label>
+      <label>
         Posición
         <input type="number" name="position" min="1" required>
       </label>
       <label class="grow">
         Nombre
         <input type="text" name="name" required>
-      </label>
-      <label>
-        ID de GD
-        <input type="number" name="gdId" placeholder="opcional">
       </label>
       <label class="grow">
         Dificultad
@@ -94,6 +99,8 @@
     <p class="muted">
       <span th:text="'Main List: posiciones 1–' + ${mainListSize} + ' · Legacy List: desde la ' + ${mainListSize + 1} + '. Si añades un nivel dentro de la Main List y ya está completa, el nivel #' + ${mainListSize} + ' pasa solo a la Legacy List. Todos los movimientos quedan en el historial de la lista.'"></span>
     </p>
+    <p class="muted">🔍 Escribe el ID de GD y sal del campo (o pulsa Enter): se rellenan solos el nombre y la dificultad. Lo que ya hayas escrito tú no se pisa.</p>
+    <p id="gd-status" class="muted gd-status"></p>
     <p class="muted sync-hint">
       Si pones el ID de GD en una lista que sincroniza (como Classic), en cuanto guardes se intentará rellenar sola la posición AREDL / dificultad GDDL.
     </p>
@@ -149,6 +156,7 @@
       editingId = null;
       tabLinks.forEach(a => a.classList.toggle('active', a.dataset.tipo === tipo));
       difficultyFields.forEach(el => el.style.display = hasDifficulty ? '' : 'none');
+      setGdStatus(''); // los avisos dependen de la lista, así que se quitan al cambiar de pestaña
       load();
     }
 
@@ -244,6 +252,72 @@
         tbody.appendChild(tr);
       }
     }
+
+    // ---- Autocompletar con el ID de GD ----
+    const gdIdInput = addForm.elements['gdId'];
+    const nameInput = addForm.elements['name'];
+    const diffInput = addForm.elements['staticDifficulty'];
+    const gdStatus = document.getElementById('gd-status');
+    let lastAuto = { name: null, difficulty: null }; // lo último que rellenó el autocompletado
+    let lookupToken = 0;                             // para ignorar respuestas que lleguen tarde
+
+    function setGdStatus(text, warning) {
+      gdStatus.textContent = text;
+      gdStatus.classList.toggle('gd-warning', !!warning);
+    }
+
+    async function lookupGd() {
+      const raw = gdIdInput.value.trim();
+      if (!raw) { setGdStatus(''); return; }
+
+      const token = ++lookupToken;
+      setGdStatus('Buscando en GDBrowser…');
+
+      let data;
+      try {
+        const res = await fetch('/admin/api/gd/' + encodeURIComponent(raw) + '?tipo=' + encodeURIComponent(currentType));
+        if (res.status === 403) { window.location.href = '/login'; return; }
+        if (!res.ok) throw new Error('http ' + res.status);
+        data = await res.json();
+      } catch (e) {
+        if (token === lookupToken) setGdStatus('No se pudo consultar GDBrowser ahora mismo. Puedes rellenarlo a mano.', true);
+        return;
+      }
+      if (token !== lookupToken) return; // mientras tanto se escribió otro ID
+
+      if (!data.found) {
+        setGdStatus('No he encontrado ese ID en GDBrowser. Puedes rellenarlo a mano.', true);
+        return;
+      }
+
+      // Solo se rellena un campo si está vacío o todavía tiene lo que puso el autocompletado antes
+      // (así, al corregir el ID, se actualiza; pero lo que escribas tú nunca se pisa).
+      if (!nameInput.value.trim() || nameInput.value === lastAuto.name) {
+        nameInput.value = data.name;
+        lastAuto.name = data.name;
+      }
+      if (data.difficulty && (!diffInput.value.trim() || diffInput.value === lastAuto.difficulty)) {
+        diffInput.value = data.difficulty;
+        lastAuto.difficulty = data.difficulty;
+      }
+
+      const warnings = [];
+      if (data.alreadyInListPosition) {
+        warnings.push('⚠️ Ya está en esta lista (#' + data.alreadyInListPosition + ').');
+      }
+      if (data.platformer === hasDifficulty) {
+        warnings.push(data.platformer
+                ? '⚠️ Es un nivel de Platformer y esta lista es de tipo Classic (con dificultad).'
+                : '⚠️ Es un nivel Classic y esta lista es de tipo Platformer (sin dificultad).');
+      }
+      const base = '✅ ' + data.name + (data.author ? ' · de ' + data.author : '');
+      setGdStatus(warnings.length ? base + ' ' + warnings.join(' ') : base, warnings.length > 0);
+    }
+
+    gdIdInput.addEventListener('change', lookupGd);
+    gdIdInput.addEventListener('keydown', e => {
+      if (e.key === 'Enter') { e.preventDefault(); lookupGd(); } // Enter no debe enviar el formulario a medias
+    });
 
     // ---- Arrastrar y soltar para cambiar de posicion ----
 
@@ -422,6 +496,8 @@
       if (res.status === 403) { window.location.href = '/login'; return; }
       levels = await res.json();
       addForm.reset();
+      setGdStatus('');
+      lastAuto = { name: null, difficulty: null };
       render();
     });
 
