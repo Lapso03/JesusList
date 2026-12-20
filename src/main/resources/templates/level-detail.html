@@ -68,9 +68,56 @@
           <a th:if="${isEditor}" th:href="@{'/listas/' + ${level.gameList.slug} + '/log'}">Apúntalo en el historial</a>
         </p>
       </div>
+
+      <div class="info-card" id="completions-card" th:attr="data-level-id=${level.id}">
+        <h2>Completado por</h2>
+        <ul class="completions">
+          <li th:each="c : ${completions}">
+          <span>
+            <span class="comp-name" th:text="${c.username}"></span>
+            <span th:if="${c.first}" class="comp-first" title="El primero en completarlo">🥇 Primero</span>
+          </span>
+            <span th:if="${c.completed}">✅</span>
+            <span th:unless="${c.completed}" class="comp-pct" th:text="${c.percentage} + '%'"></span>
+            <span th:if="${c.completed}" class="comp-date">
+            <span th:unless="${isEditor}"
+                  th:text="${c.completedAt != null} ? ${#temporals.format(c.completedAt, 'dd/MM/yyyy')} : 'sin fecha'"></span>
+            <input th:if="${isEditor}" type="date" class="comp-date-input" title="Fecha en que lo completó (vacío = sin fecha)"
+                   th:attr="data-username=${c.username}"
+                   th:value="${c.completedAt != null} ? ${#temporals.format(c.completedAt, 'yyyy-MM-dd')} : ''">
+          </span>
+          </li>
+        </ul>
+      </div>
     </aside>
   </div>
 </main>
+
+<script>
+  (function () {
+    const card = document.getElementById('completions-card');
+    if (!card) return;
+
+    // Solo existen los campos de fecha si has iniciado sesión. Al cambiar uno se guarda y se recarga la
+    // página para recalcular el orden y quién fue el primero.
+    card.querySelectorAll('.comp-date-input').forEach(input => {
+      input.addEventListener('change', async () => {
+        const res = await fetch('/admin/api/niveles/' + card.dataset.levelId + '/completado', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username: input.dataset.username, date: input.value || null })
+        });
+        if (res.status === 403) { window.location.href = '/login'; return; }
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          alert(err.error || 'No se pudo guardar la fecha.');
+          return;
+        }
+        window.location.reload();
+      });
+    });
+  })();
+</script>
 
 </body>
 </html>

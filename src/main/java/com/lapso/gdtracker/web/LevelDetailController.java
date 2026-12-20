@@ -9,6 +9,7 @@ import com.lapso.gdtracker.repository.AppUserRepository;
 import com.lapso.gdtracker.repository.LevelCommentRepository;
 import com.lapso.gdtracker.repository.LevelLogRepository;
 import com.lapso.gdtracker.repository.LevelRepository;
+import com.lapso.gdtracker.repository.ProgressRepository;
 import jakarta.servlet.http.HttpSession;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -27,13 +28,16 @@ public class LevelDetailController {
     private final LevelCommentRepository commentRepository;
     private final AppUserRepository userRepository;
     private final LevelLogRepository levelLogRepository;
+    private final ProgressRepository progressRepository;
 
     public LevelDetailController(LevelRepository levelRepository, LevelCommentRepository commentRepository,
-                                 AppUserRepository userRepository, LevelLogRepository levelLogRepository) {
+                                 AppUserRepository userRepository, LevelLogRepository levelLogRepository,
+                                 ProgressRepository progressRepository) {
         this.levelRepository = levelRepository;
         this.commentRepository = commentRepository;
         this.userRepository = userRepository;
         this.levelLogRepository = levelLogRepository;
+        this.progressRepository = progressRepository;
     }
 
     @GetMapping("/niveles/{id}")
@@ -52,6 +56,10 @@ public class LevelDetailController {
                         .findFirstByGameListAndLevelNameIgnoreCaseAndTypeOrderByCreatedAtDescIdDesc(level.getGameList(), level.getName(), LevelLogType.ADDED))
                 .orElse(null);
         model.addAttribute("addedEntry", added);
+
+        // Quien lo ha completado y cuando (y quien fue el primero, si se puede saber).
+        model.addAttribute("completions",
+                CompletionRow.from(userRepository.findAll(), progressRepository.findByLevel(level)));
 
         String searchQuery = level.getName() + " geometry dash showcase";
         model.addAttribute("youtubeSearchUrl",

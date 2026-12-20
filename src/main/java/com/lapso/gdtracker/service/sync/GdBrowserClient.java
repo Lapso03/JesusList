@@ -69,4 +69,26 @@ public class GdBrowserClient {
         }
         return results;
     }
+
+    /**
+     * Datos publicos de un nivel por su ID de GD (nombre, autor, dificultad, estrellas y si es Platformer).
+     * Devuelve null si el nivel no existe o GDBrowser no responde.
+     */
+    public GdLevelInfo fetchLevel(long gdId) {
+        try {
+            JsonNode n = restClient.get()
+                    .uri("/level/{id}", gdId)
+                    .retrieve()
+                    .body(JsonNode.class);
+            if (n == null || !n.hasNonNull("name")) return null;
+
+            String author = n.hasNonNull("author") ? n.get("author").asText() : null;
+            String difficulty = n.hasNonNull("difficulty") ? n.get("difficulty").asText() : null;
+            Integer stars = n.hasNonNull("stars") ? n.get("stars").asInt() : null;
+            boolean platformer = n.hasNonNull("platformer") && n.get("platformer").asBoolean();
+            return new GdLevelInfo(gdId, n.get("name").asText(), author, difficulty, stars, platformer);
+        } catch (Exception e) {
+            return null;
+        }
+    }
 }

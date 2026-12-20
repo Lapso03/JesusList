@@ -640,3 +640,34 @@ tr.moved-flash > td { animation: moved-flash 1.6s ease-out; }
     from { background: rgba(91, 140, 255, 0.35); }
     to { background: transparent; }
 }
+
+/* --- Bloque "Completado por" de la ventana del nivel --- */
+.completions { list-style: none; margin: 0; padding: 0; }
+.completions li {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 2px 8px;
+    align-items: center;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--border);
+}
+.completions li:last-child { border-bottom: none; padding-bottom: 0; }
+.comp-name { font-weight: 600; }
+.comp-first { margin-left: 6px; color: #f0c674; font-size: 12px; font-weight: 700; }
+.comp-pct { color: var(--muted); font-size: 13px; }
+.comp-date { grid-column: 1 / -1; color: var(--muted); font-size: 13px; }
+.comp-date-input {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 6px;
+    padding: 4px 6px;
+    font-size: 13px;
+    color-scheme: dark;
+}
+
+/* --- Copia de seguridad y autocompletado en el panel de admin --- */
+.admin-page .admin-tools { flex-direction: row; align-items: center; gap: 12px; flex-wrap: wrap; margin: 0 0 16px; }
+.admin-page .admin-tools .guest-link { white-space: nowrap; }
+.admin-page .gd-status { min-height: 1.2em; margin-top: 4px; }
+.admin-page .gd-status.gd-warning { color: #f0c674; }
