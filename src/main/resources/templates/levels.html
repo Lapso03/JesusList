@@ -11,9 +11,52 @@
 
 <main class="layout">
     <section class="levels">
-        <div class="level-search">
-            <input type="text" id="level-search-input" placeholder="🔎 Buscar nivel por nombre..." autocomplete="off">
-            <span id="level-search-count" class="muted"></span>
+        <div id="list-filters" th:attr="data-list=${gameList.slug},data-current-user=${currentUser},data-has-percent=${gameList.hasDifficulty}">
+            <div class="level-search">
+                <input type="text" id="level-search-input" placeholder="🔎 Buscar por nombre o ID de GD..." autocomplete="off">
+                <span id="level-search-count" class="muted"></span>
+            </div>
+
+            <div class="filter-row">
+                <label class="filter">
+                    Jugador
+                    <select id="filter-player">
+                        <option th:each="u : ${users}" th:value="${u.username}" th:text="${u.username}"></option>
+                    </select>
+                </label>
+                <label class="filter">
+                    Estado
+                    <select id="filter-status">
+                        <option value="">Cualquiera</option>
+                        <option value="completed">Completado</option>
+                        <option value="pending">Pendiente</option>
+                        <option value="progress">En progreso</option>
+                    </select>
+                </label>
+                <label class="filter">
+                    Sección
+                    <select id="filter-section">
+                        <option value="">Todas</option>
+                        <option value="main">Main List</option>
+                        <option value="legacy">Legacy List</option>
+                    </select>
+                </label>
+                <label class="filter" id="filter-category-wrap" hidden>
+                    Dificultad
+                    <select id="filter-category">
+                        <option value="">Todas</option>
+                    </select>
+                </label>
+                <div class="filter" id="filter-tier-wrap" hidden>
+                    <span>Tier GDDL</span>
+                    <span class="tier-range">
+                        <input type="number" id="filter-tier-min" min="1" max="39" placeholder="mín" aria-label="Tier mínimo">
+                        –
+                        <input type="number" id="filter-tier-max" min="1" max="39" placeholder="máx" aria-label="Tier máximo">
+                    </span>
+                </div>
+                <button type="button" id="filter-clear" class="filter-clear" hidden>✖ Limpiar filtros</button>
+            </div>
         </div>
         <table>
             <thead>
@@ -33,7 +76,7 @@
                 <tr class="section-row" th:if="${row.level.id == firstLegacyLevelId}">
                     <td th:colspan="${4 + #lists.size(users)}">Legacy List <small th:text="'a partir de la posición ' + ${mainListSize + 1}"></small></td>
                 </tr>
-                <tr th:attr="data-name=${#strings.toLowerCase(row.level.name)}">
+                <tr th:attr="data-name=${#strings.toLowerCase(row.level.name)},data-legacy=${row.level.legacy},data-difficulty=${row.level.gddlDifficulty ?: row.level.staticDifficulty},data-gdid=${row.level.gdId}">
                     <td th:text="${row.level.position}"></td>
                     <td>
                         <a th:href="@{/niveles/{id}(id=${row.level.id})}" class="level-link" th:text="${row.level.name}"></a>
@@ -47,7 +90,8 @@
 
                     <td th:each="u : ${users}"
                         th:with="pct=${row.progressByUser.get(u.username) ?: 0},
-                             pctClass=${pct >= 100} ? 'pct-100' : (${pct >= 90} ? 'pct-90' : (${pct >= 50} ? 'pct-50' : ''))">
+                             pctClass=${pct >= 100} ? 'pct-100' : (${pct >= 90} ? 'pct-90' : (${pct >= 50} ? 'pct-50' : ''))"
+                        th:attr="data-user=${u.username},data-pct=${pct}">
                         <form th:if="${u.username == currentUser and gameList.hasDifficulty}"
                               th:action="@{/progreso/actualizar}" method="post" class="progress-form">
                             <input type="hidden" name="levelId" th:value="${row.level.id}">
@@ -75,6 +119,9 @@
                     </td>
                 </tr>
             </th:block>
+            <tr id="no-results" hidden>
+                <td th:colspan="${4 + #lists.size(users)}" class="no-results">Ningún nivel coincide con los filtros.</td>
+            </tr>
             </tbody>
         </table>
     </section>
@@ -138,26 +185,169 @@
 
 <script>
     (function () {
-        const input = document.getElementById('level-search-input');
-        const rows = [...document.querySelectorAll('#levels-table-body tr[data-name]')];
+        const root = document.getElementById('list-filters');
+        const storageKey = 'jl-filters:' + root.dataset.list;
+        const hasPercent = root.dataset.hasPercent === 'true';
+        const currentUser = root.dataset.currentUser || '';
+
+        const el = {
+            search: document.getElementById('level-search-input'),
+            count: document.getElementById('level-search-count'),
+            player: document.getElementById('filter-player'),
+            status: document.getElementById('filter-status'),
+            section: document.getElementById('filter-section'),
+            category: document.getElementById('filter-category'),
+            categoryWrap: document.getElementById('filter-category-wrap'),
+            tierMin: document.getElementById('filter-tier-min'),
+            tierMax: document.getElementById('filter-tier-max'),
+            tierWrap: document.getElementById('filter-tier-wrap'),
+            clear: document.getElementById('filter-clear'),
+            noResults: document.getElementById('no-results')
+        };
         const sectionRows = [...document.querySelectorAll('#levels-table-body tr.section-row')];
-        const counter = document.getElementById('level-search-count');
 
-        input.addEventListener('input', () => {
-            const query = input.value.trim().toLowerCase();
+        // Datos de cada nivel: se leen una sola vez de los atributos data-* de la fila.
+        const items = [...document.querySelectorAll('#levels-table-body tr[data-name]')].map(tr => {
+            const difficulty = tr.dataset.difficulty || '';
+            const tier = difficulty.match(/tier\s*(\d+)/i);
+            const pct = {};
+            tr.querySelectorAll('td[data-user]').forEach(td => { pct[td.dataset.user] = parseInt(td.dataset.pct, 10) || 0; });
+            return {
+                tr,
+                name: tr.dataset.name,
+                gdId: tr.dataset.gdid || '',
+                legacy: tr.dataset.legacy === 'true',
+                category: difficulty.replace(/\s*\(.*$/, '').trim(),
+                tier: tier ? parseInt(tier[1], 10) : null,
+                pct
+            };
+        });
+
+        // ---- Opciones que dependen de los datos de la lista ----
+        // Sin porcentajes (listas tipo Platformer) no tiene sentido "En progreso".
+        if (!hasPercent) el.status.querySelector('option[value="progress"]').remove();
+
+        const CATEGORY_ORDER = ['easy demon', 'medium demon', 'hard demon', 'insane demon', 'extreme demon'];
+        const rank = c => { const i = CATEGORY_ORDER.indexOf(c.toLowerCase()); return i < 0 ? CATEGORY_ORDER.length : i; };
+        const counts = {};
+        items.forEach(i => { if (i.category) counts[i.category] = (counts[i.category] || 0) + 1; });
+        const categories = Object.keys(counts).sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
+        if (categories.length >= 2) { // con una sola categoría el filtro no serviría de nada
+            categories.forEach(c => {
+                const option = document.createElement('option');
+                option.value = c;
+                option.textContent = c + ' (' + counts[c] + ')';
+                el.category.appendChild(option);
+            });
+            el.categoryWrap.hidden = false;
+        }
+
+        const tiers = items.map(i => i.tier).filter(t => t !== null);
+        if (new Set(tiers).size >= 2) {
+            el.tierMin.placeholder = String(Math.min(...tiers));
+            el.tierMax.placeholder = String(Math.max(...tiers));
+            el.tierWrap.hidden = false;
+        }
+
+        // ---- Estado de los filtros ----
+        const toInt = v => { const n = parseInt(v, 10); return Number.isNaN(n) ? null : n; };
+
+        function readState() {
+            return {
+                q: el.search.value.trim().toLowerCase(),
+                player: el.player.value,
+                status: el.status.value,
+                section: el.section.value,
+                category: el.category.value,
+                tierMin: toInt(el.tierMin.value),
+                tierMax: toInt(el.tierMax.value)
+            };
+        }
+
+        // El jugador por sí solo no filtra nada: solo cuenta cuando hay un estado elegido.
+        const isActive = s => !!(s.q || s.status || s.section || s.category || s.tierMin !== null || s.tierMax !== null);
+
+        function matches(item, s) {
+            if (s.q && !(item.name.includes(s.q) || item.gdId.includes(s.q))) return false;
+            if (s.section === 'main' && item.legacy) return false;
+            if (s.section === 'legacy' && !item.legacy) return false;
+            if (s.category && item.category !== s.category) return false;
+            if (s.tierMin !== null && (item.tier === null || item.tier < s.tierMin)) return false;
+            if (s.tierMax !== null && (item.tier === null || item.tier > s.tierMax)) return false;
+            if (s.status) {
+                const pct = item.pct[s.player] || 0;
+                if (s.status === 'completed' && pct < 100) return false;
+                if (s.status === 'pending' && pct >= 100) return false;
+                if (s.status === 'progress' && !(pct > 0 && pct < 100)) return false;
+            }
+            return true;
+        }
+
+        function apply() {
+            const s = readState();
+            const active = isActive(s);
             let visible = 0;
-
-            rows.forEach(row => {
-                const matches = !query || row.dataset.name.includes(query);
-                row.style.display = matches ? '' : 'none';
-                if (matches) visible++;
+            items.forEach(item => {
+                const ok = matches(item, s);
+                item.tr.style.display = ok ? '' : 'none';
+                if (ok) visible++;
             });
 
-            // Mientras se busca, los rótulos Main/Legacy estorban: se ocultan y vuelven al borrar la búsqueda.
-            sectionRows.forEach(row => row.style.display = query ? 'none' : '');
+            // Con filtros activos los rótulos Main/Legacy estorban (quedarían sueltos): se ocultan.
+            sectionRows.forEach(row => row.style.display = active ? 'none' : '');
+            el.noResults.hidden = !(active && visible === 0);
+            el.count.textContent = active ? visible + ' de ' + items.length : '';
+            el.clear.hidden = !active;
+            save();
+        }
 
-            counter.textContent = query ? `${visible} de ${rows.length}` : '';
+        // Cada vez que marcas un progreso la página se recarga: los filtros se guardan (por lista y solo
+        // mientras dure la pestaña) para que sigan puestos.
+        function save() {
+            try {
+                sessionStorage.setItem(storageKey, JSON.stringify({
+                    q: el.search.value, player: el.player.value, status: el.status.value, section: el.section.value,
+                    category: el.category.value, tierMin: el.tierMin.value, tierMax: el.tierMax.value
+                }));
+            } catch (e) { /* almacenamiento no disponible: simplemente no se recuerdan */ }
+        }
+
+        function setIfValid(select, value) {
+            if (value !== undefined && [...select.options].some(o => o.value === value)) select.value = value;
+        }
+
+        function restore() {
+            let saved = null;
+            try { saved = JSON.parse(sessionStorage.getItem(storageKey) || 'null'); } catch (e) { /* ignorar */ }
+            if (!saved) return;
+            el.search.value = saved.q || '';
+            setIfValid(el.player, saved.player);
+            setIfValid(el.status, saved.status);
+            setIfValid(el.section, saved.section);
+            setIfValid(el.category, saved.category);
+            el.tierMin.value = saved.tierMin || '';
+            el.tierMax.value = saved.tierMax || '';
+        }
+
+        el.search.addEventListener('input', apply);
+        el.tierMin.addEventListener('input', apply);
+        el.tierMax.addEventListener('input', apply);
+        [el.player, el.status, el.section, el.category].forEach(select => select.addEventListener('change', apply));
+
+        el.clear.addEventListener('click', () => {
+            el.search.value = '';
+            el.status.value = '';
+            el.section.value = '';
+            el.category.value = '';
+            el.tierMin.value = '';
+            el.tierMax.value = '';
+            setIfValid(el.player, currentUser);
+            apply();
         });
+
+        setIfValid(el.player, currentUser); // por defecto, el jugador que ha iniciado sesión
+        restore();
+        apply();
     })();
 </script>
 

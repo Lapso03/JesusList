@@ -671,3 +671,46 @@ tr.moved-flash > td { animation: moved-flash 1.6s ease-out; }
 .admin-page .admin-tools .guest-link { white-space: nowrap; }
 .admin-page .gd-status { min-height: 1.2em; margin-top: 4px; }
 .admin-page .gd-status.gd-warning { color: #f0c674; }
+
+/* --- Filtros de la lista --- */
+.filter-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: flex-end;
+    margin-bottom: 12px;
+}
+.filter {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    color: var(--muted);
+    font-size: 12px;
+}
+.filter[hidden] { display: none; }
+.filter select, .filter input {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 8px;
+    padding: 8px 10px;
+    font-family: inherit;
+    font-size: 13px;
+    color-scheme: dark;
+}
+.filter select:focus, .filter input:focus { outline: none; border-color: var(--accent); }
+.tier-range { display: flex; align-items: center; gap: 6px; }
+.tier-range input { width: 72px; }
+.filter-clear {
+    background: none;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    border-radius: 8px;
+    padding: 8px 12px;
+    font-family: inherit;
+    font-size: 13px;
+    cursor: pointer;
+}
+.filter-clear:hover { border-color: var(--accent); color: var(--text); }
+.filter-clear[hidden] { display: none; }
+td.no-results { text-align: center; color: var(--muted); padding: 24px 16px; }
