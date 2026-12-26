@@ -61,11 +61,11 @@
         <table>
             <thead>
             <tr>
-                <th>#</th>
-                <th>Nivel</th>
-                <th>Dificultad</th>
-                <th>Puntos</th>
-                <th th:each="u : ${users}" th:text="${u.username}"></th>
+                <th class="sortable" data-sort="position">#</th>
+                <th class="sortable" data-sort="name">Nivel</th>
+                <th class="sortable" data-sort="difficulty">Dificultad</th>
+                <th class="sortable" data-sort="points">Puntos</th>
+                <th th:each="u : ${users}" class="sortable" th:attr="data-sort=${'user:' + u.username}" th:text="${u.username}"></th>
             </tr>
             </thead>
             <tbody id="levels-table-body">
@@ -76,12 +76,21 @@
                 <tr class="section-row" th:if="${row.level.id == firstLegacyLevelId}">
                     <td th:colspan="${4 + #lists.size(users)}">Legacy List <small th:text="'a partir de la posición ' + ${mainListSize + 1}"></small></td>
                 </tr>
-                <tr th:attr="data-name=${#strings.toLowerCase(row.level.name)},data-legacy=${row.level.legacy},data-difficulty=${row.level.gddlDifficulty ?: row.level.staticDifficulty},data-gdid=${row.level.gdId}">
+                <tr th:attr="data-name=${#strings.toLowerCase(row.level.name)},data-legacy=${row.level.legacy},data-difficulty=${row.level.gddlDifficulty ?: row.level.staticDifficulty},data-gdid=${row.level.gdId},data-position=${row.level.position},data-points=${row.points}">
                     <td th:text="${row.level.position}"></td>
                     <td>
-                        <a th:href="@{/niveles/{id}(id=${row.level.id})}" class="level-link" th:text="${row.level.name}"></a>
-                        <span class="sync-tag" th:if="${gameList.hasDifficulty and row.level.aredlPosition != null}"
-                              th:text="'AREDL #' + ${row.level.aredlPosition}"></span>
+                        <div class="level-cell">
+                            <span class="level-thumb-box">
+                                <img class="level-thumb" th:if="${row.level.gdId != null}"
+                                     th:src="'https://levelthumbs.prevter.me/thumbnail/' + ${row.level.gdId} + '/small'"
+                                     alt="" loading="lazy" decoding="async" onerror="this.remove()">
+                            </span>
+                            <div class="level-cell-text">
+                                <a th:href="@{/niveles/{id}(id=${row.level.id})}" class="level-link" th:text="${row.level.name}"></a>
+                                <span class="sync-tag" th:if="${gameList.hasDifficulty and row.level.aredlPosition != null}"
+                                      th:text="'AREDL #' + ${row.level.aredlPosition}"></span>
+                            </div>
+                        </div>
                     </td>
                     <td>
                         <span th:text="${row.level.gddlDifficulty ?: row.level.staticDifficulty}"></span>
@@ -204,12 +213,21 @@
             clear: document.getElementById('filter-clear'),
             noResults: document.getElementById('no-results')
         };
-        const sectionRows = [...document.querySelectorAll('#levels-table-body tr.section-row')];
+        const tbody = document.getElementById('levels-table-body');
+        const sectionRows = [...tbody.querySelectorAll('tr.section-row')];
+        const originalRows = [...tbody.children]; // orden original, con los rótulos Main/Legacy y la fila "sin resultados"
+        const headers = [...document.querySelectorAll('th.sortable')];
+
+        const CATEGORY_ORDER = ['easy demon', 'medium demon', 'hard demon', 'insane demon', 'extreme demon'];
+        const rank = c => { const i = CATEGORY_ORDER.indexOf(c.toLowerCase()); return i < 0 ? CATEGORY_ORDER.length : i; };
 
         // Datos de cada nivel: se leen una sola vez de los atributos data-* de la fila.
-        const items = [...document.querySelectorAll('#levels-table-body tr[data-name]')].map(tr => {
+        const items = [...tbody.querySelectorAll('tr[data-name]')].map(tr => {
             const difficulty = tr.dataset.difficulty || '';
             const tier = difficulty.match(/tier\s*(\d+)/i);
+            const category = difficulty.replace(/\s*\(.*$/, '').trim();
+            const tierNumber = tier ? parseInt(tier[1], 10) : null;
+            const categoryIndex = CATEGORY_ORDER.indexOf(category.toLowerCase());
             const pct = {};
             tr.querySelectorAll('td[data-user]').forEach(td => { pct[td.dataset.user] = parseInt(td.dataset.pct, 10) || 0; });
             return {
@@ -217,8 +235,12 @@
                 name: tr.dataset.name,
                 gdId: tr.dataset.gdid || '',
                 legacy: tr.dataset.legacy === 'true',
-                category: difficulty.replace(/\s*\(.*$/, '').trim(),
-                tier: tier ? parseInt(tier[1], 10) : null,
+                position: parseInt(tr.dataset.position, 10) || 0,
+                points: parseFloat(tr.dataset.points) || 0,
+                category,
+                tier: tierNumber,
+                // Para ordenar por dificultad: el tier si lo hay; si solo hay categoría, el punto medio de su tramo.
+                difficultyKey: tierNumber !== null ? tierNumber : (categoryIndex < 0 ? null : categoryIndex * 5 + 3),
                 pct
             };
         });
@@ -227,8 +249,6 @@
         // Sin porcentajes (listas tipo Platformer) no tiene sentido "En progreso".
         if (!hasPercent) el.status.querySelector('option[value="progress"]').remove();
 
-        const CATEGORY_ORDER = ['easy demon', 'medium demon', 'hard demon', 'insane demon', 'extreme demon'];
-        const rank = c => { const i = CATEGORY_ORDER.indexOf(c.toLowerCase()); return i < 0 ? CATEGORY_ORDER.length : i; };
         const counts = {};
         items.forEach(i => { if (i.category) counts[i.category] = (counts[i.category] || 0) + 1; });
         const categories = Object.keys(counts).sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
@@ -249,7 +269,7 @@
             el.tierWrap.hidden = false;
         }
 
-        // ---- Estado de los filtros ----
+        // ---- Filtros ----
         const toInt = v => { const n = parseInt(v, 10); return Number.isNaN(n) ? null : n; };
 
         function readState() {
@@ -283,6 +303,56 @@
             return true;
         }
 
+        // ---- Orden por columnas ----
+        // Primer clic: orden por defecto de la columna; segundo: el contrario; tercero: orden original.
+        let sort = { key: null, dir: 1 };
+        const DEFAULT_DIR = { position: 1, name: 1 }; // el resto (dificultad, puntos, progreso) empieza de mayor a menor
+        const defaultDir = key => DEFAULT_DIR[key] !== undefined ? DEFAULT_DIR[key] : -1;
+
+        // Ordenar por "#" ascendente es el orden original: ahí los rótulos Main/Legacy siguen teniendo sentido.
+        const changesOrder = () => sort.key !== null && !(sort.key === 'position' && sort.dir === 1);
+
+        function sortValue(item, key) {
+            if (key === 'position') return item.position;
+            if (key === 'name') return item.name;
+            if (key === 'difficulty') return item.difficultyKey;
+            if (key === 'points') return item.points;
+            if (key.startsWith('user:')) return item.pct[key.slice(5)] || 0;
+            return item.position;
+        }
+
+        function compareItems(a, b) {
+            const va = sortValue(a, sort.key), vb = sortValue(b, sort.key);
+            if (va === null || vb === null) {
+                if (va !== vb) return va === null ? 1 : -1; // sin dato: siempre al final, en cualquier sentido
+                return a.position - b.position;
+            }
+            const c = (typeof va === 'string' ? va.localeCompare(vb) : va - vb) * sort.dir;
+            return c || a.position - b.position;
+        }
+
+        function applySort() {
+            if (changesOrder()) {
+                [...items].sort(compareItems).forEach(item => tbody.appendChild(item.tr));
+                tbody.appendChild(el.noResults);
+            } else {
+                originalRows.forEach(row => tbody.appendChild(row));
+            }
+            headers.forEach(th => {
+                const on = th.dataset.sort === sort.key;
+                th.classList.toggle('sorted-asc', on && sort.dir === 1);
+                th.classList.toggle('sorted-desc', on && sort.dir === -1);
+                th.setAttribute('aria-sort', on ? (sort.dir === 1 ? 'ascending' : 'descending') : 'none');
+            });
+            updateSections();
+        }
+
+        // Con filtros u orden distinto al original los rótulos Main/Legacy quedarían sueltos: se ocultan.
+        function updateSections() {
+            const hide = isActive(readState()) || changesOrder();
+            sectionRows.forEach(row => row.style.display = hide ? 'none' : '');
+        }
+
         function apply() {
             const s = readState();
             const active = isActive(s);
@@ -292,22 +362,21 @@
                 item.tr.style.display = ok ? '' : 'none';
                 if (ok) visible++;
             });
-
-            // Con filtros activos los rótulos Main/Legacy estorban (quedarían sueltos): se ocultan.
-            sectionRows.forEach(row => row.style.display = active ? 'none' : '');
+            updateSections();
             el.noResults.hidden = !(active && visible === 0);
             el.count.textContent = active ? visible + ' de ' + items.length : '';
             el.clear.hidden = !active;
             save();
         }
 
-        // Cada vez que marcas un progreso la página se recarga: los filtros se guardan (por lista y solo
+        // Cada vez que marcas un progreso la página se recarga: filtros y orden se guardan (por lista y solo
         // mientras dure la pestaña) para que sigan puestos.
         function save() {
             try {
                 sessionStorage.setItem(storageKey, JSON.stringify({
                     q: el.search.value, player: el.player.value, status: el.status.value, section: el.section.value,
-                    category: el.category.value, tierMin: el.tierMin.value, tierMax: el.tierMax.value
+                    category: el.category.value, tierMin: el.tierMin.value, tierMax: el.tierMax.value,
+                    sortKey: sort.key, sortDir: sort.dir
                 }));
             } catch (e) { /* almacenamiento no disponible: simplemente no se recuerdan */ }
         }
@@ -327,6 +396,9 @@
             setIfValid(el.category, saved.category);
             el.tierMin.value = saved.tierMin || '';
             el.tierMax.value = saved.tierMax || '';
+            if (headers.some(h => h.dataset.sort === saved.sortKey) && (saved.sortDir === 1 || saved.sortDir === -1)) {
+                sort = { key: saved.sortKey, dir: saved.sortDir };
+            }
         }
 
         el.search.addEventListener('input', apply);
@@ -345,11 +417,29 @@
             apply();
         });
 
+        headers.forEach(th => {
+            th.tabIndex = 0;
+            const toggle = () => {
+                const key = th.dataset.sort;
+                if (sort.key !== key) sort = { key, dir: defaultDir(key) };
+                else if (sort.dir === defaultDir(key)) sort = { key, dir: -defaultDir(key) };
+                else sort = { key: null, dir: 1 };
+                applySort();
+                save();
+            };
+            th.addEventListener('click', toggle);
+            th.addEventListener('keydown', e => {
+                if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); }
+            });
+        });
+
         setIfValid(el.player, currentUser); // por defecto, el jugador que ha iniciado sesión
         restore();
         apply();
+        applySort();
     })();
 </script>
+
 
 </body>
 </html>
