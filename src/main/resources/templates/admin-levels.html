@@ -106,9 +106,9 @@
     </p>
   </section>
 
-  <p class="muted">↕️ Arrastra el icono ⠿ de un nivel y suéltalo donde quieras: el resto se desplaza solo. Cada movimiento queda registrado en el historial de la lista.</p>
+  <p class="muted">↕️ Arrastra el icono ⠿ de un nivel y suéltalo donde quieras (o usa ▲ ▼ para moverlo de uno en uno, también en el móvil): el resto se desplaza solo. Cada movimiento queda registrado en el historial de la lista.</p>
 
-  <table>
+  <div class="table-scroll"><table>
     <thead>
     <tr>
       <th>#</th>
@@ -121,7 +121,7 @@
     <tbody id="levels-tbody">
     <tr><td colspan="5" class="muted">Cargando…</td></tr>
     </tbody>
-  </table>
+  </table></div>
 </main>
 
 <script th:inline="javascript">
@@ -224,6 +224,24 @@
                     <td class="admin-actions"></td>
                 `;
           const actionsTd = tr.querySelector('.admin-actions');
+
+          // ▲ ▼: mover una posición sin arrastrar (el arrastre no funciona con el dedo en el móvil)
+          const index = levels.indexOf(level);
+          const upBtn = document.createElement('button');
+          upBtn.textContent = '▲';
+          upBtn.title = 'Subir una posición';
+          upBtn.className = 'move-btn move-up';
+          upBtn.disabled = index === 0;
+          upBtn.addEventListener('click', () => moveLevel(level.id, level.position - 1));
+          actionsTd.appendChild(upBtn);
+
+          const downBtn = document.createElement('button');
+          downBtn.textContent = '▼';
+          downBtn.title = 'Bajar una posición';
+          downBtn.className = 'move-btn move-down';
+          downBtn.disabled = index === levels.length - 1;
+          downBtn.addEventListener('click', () => moveLevel(level.id, level.position + 1));
+          actionsTd.appendChild(downBtn);
 
           const editBtn = document.createElement('button');
           editBtn.textContent = '✏️';
@@ -388,6 +406,7 @@
     }
 
     async function moveLevel(id, newPosition) {
+      if (moving) return;
       moving = true;
       editingId = null;
       try {

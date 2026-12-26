@@ -714,3 +714,77 @@ tr.moved-flash > td { animation: moved-flash 1.6s ease-out; }
 .filter-clear:hover { border-color: var(--accent); color: var(--text); }
 .filter-clear[hidden] { display: none; }
 td.no-results { text-align: center; color: var(--muted); padding: 24px 16px; }
+
+/* --- Comentarios: editar y borrar --- */
+.comment-edited { margin-left: 6px; color: var(--muted); font-size: 12px; }
+.comment-actions { margin-left: 8px; }
+.comment-actions button {
+    background: none;
+    border: none;
+    cursor: pointer;
+    font-size: 14px;
+    opacity: 0.6;
+}
+.comment-actions button:hover { opacity: 1; }
+.comment-edit-box { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+.comment-edit-box textarea {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 8px;
+    padding: 10px;
+    font-family: inherit;
+    font-size: 14px;
+    resize: vertical;
+}
+.comment-edit-box textarea:focus { outline: none; border-color: var(--accent); }
+.comment-edit-buttons { display: flex; gap: 8px; }
+.comment-edit-buttons button {
+    background: var(--accent);
+    color: white;
+    border: none;
+    border-radius: 6px;
+    padding: 6px 14px;
+    cursor: pointer;
+}
+.comment-edit-buttons button.cancel {
+    background: none;
+    border: 1px solid var(--border);
+    color: var(--muted);
+}
+
+/* --- Miniaturas de niveles --- */
+.level-detail-thumb {
+    display: block;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    object-fit: cover;
+    margin-top: 20px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--panel);
+}
+.level-cell { display: flex; align-items: center; gap: 10px; }
+.level-thumb-box {
+    flex: none;
+    width: 64px;
+    height: 36px;
+    border-radius: 4px;
+    border: 1px solid var(--border);
+    background: var(--bg);
+    overflow: hidden;
+}
+.level-thumb { display: block; width: 100%; height: 100%; object-fit: cover; }
+@media (max-width: 700px) { .level-thumb-box { display: none; } }
+
+/* --- Ordenar por columnas --- */
+th.sortable { cursor: pointer; user-select: none; white-space: nowrap; }
+th.sortable:hover { color: var(--text); }
+th.sortable:focus-visible { outline: 1px solid var(--accent); outline-offset: -2px; }
+th.sortable::after { content: " ↕"; font-size: 11px; opacity: 0.35; }
+th.sorted-asc, th.sorted-desc { color: var(--text); }
+th.sorted-asc::after { content: " ▲"; color: var(--accent); opacity: 1; }
+th.sorted-desc::after { content: " ▼"; color: var(--accent); opacity: 1; }
+
+/* --- Tabla del panel de admin con scroll lateral (móvil) --- */
+.table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }

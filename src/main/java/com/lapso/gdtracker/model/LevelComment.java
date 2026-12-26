@@ -25,6 +25,10 @@ public class LevelComment {
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt;
 
+    /** Null si nunca se ha editado. Misma escala de hora que createdAt. */
+    @Column(name = "edited_at")
+    private LocalDateTime editedAt;
+
     protected LevelComment() {
     }
 
@@ -40,4 +44,11 @@ public class LevelComment {
     public AppUser getUser() { return user; }
     public String getText() { return text; }
     public LocalDateTime getCreatedAt() { return createdAt; }
+    public LocalDateTime getEditedAt() { return editedAt; }
+
+    /** Cambia el texto y deja constancia de que el comentario se editó. */
+    public void edit(String newText) {
+        this.text = newText;
+        this.editedAt = LocalDateTime.now();
+    }
 }

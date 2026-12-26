@@ -121,6 +121,7 @@ public class BackupService {
                     cm.put("user", c.getUser().getUsername());
                     cm.put("text", c.getText());
                     cm.put("createdAt", c.getCreatedAt().toString());
+                    cm.put("editedAt", c.getEditedAt() == null ? null : c.getEditedAt().toString());
                     return cm;
                 })
                 .toList());
